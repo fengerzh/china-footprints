@@ -49,6 +49,15 @@
   const REGION_ORDER = ["华北", "东北", "华东", "中南", "西南", "西北", "港澳台"];
   const META_BY_NAME = new Map(PROVINCE_META.map((p) => [p.name, p]));
 
+  const WORLD_META = Object.entries(window.WORLD_COUNTRY_MAP || {}).map(([name, info]) => ({
+    name,
+    short: info.zh,
+    zh: info.zh,
+    region: info.region,
+  }));
+  const WORLD_REGION_ORDER = window.WORLD_REGION_ORDER || ["亚洲", "欧洲", "北美洲", "南美洲", "大洋洲", "非洲"];
+  const WORLD_META_BY_NAME = new Map(WORLD_META.map((c) => [c.name, c]));
+
   const SAMPLE_DATA = {
     "北京市": { status: "visited", when: "2023-10", cities: ["故宫", "颐和园"], note: "秋天的银杏很好看。" },
     "上海市": { status: "visited", when: "早年去过", cities: ["外滩", "静安"], note: "" },
@@ -56,6 +65,13 @@
     "云南省": { status: "visited", when: "2025-10", cities: ["大理", "丽江"], note: "洱海骑行一整天。" },
     "浙江省": { status: "visited", when: "", cities: ["杭州"], note: "" },
     "广东省": { status: "transit", when: "2024", cities: ["广州"], note: "转机顺便吃了一顿早茶。" },
+  };
+
+  const SAMPLE_WORLD_DATA = {
+    "China": { status: "visited", when: "", cities: ["北京", "上海", "成都"], note: "家乡主场。" },
+    "Japan": { status: "visited", when: "2024-04", cities: ["东京", "京都"], note: "樱花季非常治愈。" },
+    "Thailand": { status: "visited", when: "2023", cities: ["清迈"], note: "" },
+    "Singapore": { status: "transit", when: "2024", cities: ["樟宜机场"], note: "转机顺便逛了半天。" },
   };
 
   const HERO_PREVIEW_VISITED = new Set([
@@ -70,10 +86,14 @@
   const HERO_PREVIEW_TRANSIT = new Set(["广东省", "湖北省"]);
 
   let state = {
+    scope: "china", // "china" | "world"
     records: {},
+    worldRecords: {},
     selected: "四川省",
+    selectedWorld: "Japan",
     quickMode: true,
     filter: "all",
+    checklistSearch: "",
     activeView: "map",
     isSample: false,
     user: null, // Firebase user when signed in
@@ -83,6 +103,7 @@
   };
 
   let chinaGeoJson = null;
+  let worldGeoJson = null;
   let mainChart = null;
   let heroChart = null;
   let toastTimer = null;
@@ -121,6 +142,10 @@
     sampleBanner: document.getElementById("sampleBanner"),
     clearSampleBtn: document.getElementById("clearSampleBtn"),
     dismissSampleBtn: document.getElementById("dismissSampleBtn"),
+    statPrimaryLabel: document.getElementById("statPrimaryLabel"),
+    statPrimaryUnit: document.getElementById("statPrimaryUnit"),
+    statTransitUnit: document.getElementById("statTransitUnit"),
+    statRemainingUnit: document.getElementById("statRemainingUnit"),
     statVisited: document.getElementById("statVisited"),
     statPercent: document.getElementById("statPercent"),
     progressFill: document.getElementById("progressFill"),
@@ -128,6 +153,7 @@
     statCities: document.getElementById("statCities"),
     statRemaining: document.getElementById("statRemaining"),
     statSaveHint: document.getElementById("statSaveHint"),
+    scopeBtns: document.querySelectorAll(".scope-btn[data-scope]"),
     filterPills: document.querySelectorAll(".pill[data-filter]"),
     filterCountAll: document.getElementById("filterCountAll"),
     filterCountVisited: document.getElementById("filterCountVisited"),
@@ -146,6 +172,9 @@
     cityChips: document.getElementById("cityChips"),
     noteInput: document.getElementById("noteInput"),
     saveIndicator: document.getElementById("saveIndicator"),
+    checklistTitle: document.getElementById("checklistTitle"),
+    checklistSubtitle: document.getElementById("checklistSubtitle"),
+    checklistSearchInput: document.getElementById("checklistSearchInput"),
     regionGroups: document.getElementById("regionGroups"),
     exportBtn: document.getElementById("exportBtn"),
     importInput: document.getElementById("importInput"),
@@ -177,6 +206,7 @@
       if (!parsed || typeof parsed !== "object") return null;
       return {
         records: parsed.records && typeof parsed.records === "object" ? parsed.records : {},
+        worldRecords: parsed.worldRecords && typeof parsed.worldRecords === "object" ? parsed.worldRecords : {},
         isSample: Boolean(parsed._isSample),
       };
     } catch {
@@ -184,15 +214,16 @@
     }
   }
 
-  function writeLocalPayload(key, records, isSample) {
+  function writeLocalPayload(key, records, worldRecords, isSample) {
     try {
       localStorage.setItem(
         key,
         JSON.stringify({
-          version: 1,
+          version: 2,
           _isSample: isSample,
           updatedAt: new Date().toISOString(),
           records,
+          worldRecords: worldRecords || {},
         })
       );
     } catch (e) {
@@ -204,15 +235,54 @@
     const saved = readLocalPayload(LOCAL_STORAGE_KEY);
     if (saved) {
       state.records = saved.records;
+      state.worldRecords = saved.worldRecords || {};
       state.isSample = saved.isSample;
     } else {
       state.records = structuredClone(SAMPLE_DATA);
+      state.worldRecords = structuredClone(SAMPLE_WORLD_DATA);
       state.isSample = true;
     }
   }
 
+  function activeMetaList() {
+    return state.scope === "world" ? WORLD_META : PROVINCE_META;
+  }
+
+  function activeMetaByName() {
+    return state.scope === "world" ? WORLD_META_BY_NAME : META_BY_NAME;
+  }
+
+  function activeRegionOrder() {
+    return state.scope === "world" ? WORLD_REGION_ORDER : REGION_ORDER;
+  }
+
+  function activeRecordsMap() {
+    return state.scope === "world" ? state.worldRecords : state.records;
+  }
+
+  function activeSelectedName() {
+    return state.scope === "world" ? state.selectedWorld : state.selected;
+  }
+
+  function setActiveSelectedName(name) {
+    if (state.scope === "world") {
+      state.selectedWorld = name;
+    } else {
+      state.selected = name;
+    }
+  }
+
+  function getPlaceMeta(name) {
+    const found = activeMetaByName().get(name);
+    if (found) return found;
+    if (state.scope === "world") {
+      return { name, short: name, zh: name, region: "其他地区" };
+    }
+    return null;
+  }
+
   function persistRecords(note = "已自动保存") {
-    writeLocalPayload(storageKey(), state.records, state.isSample);
+    writeLocalPayload(storageKey(), state.records, state.worldRecords, state.isSample);
     els.saveIndicator.textContent = note;
 
     if (state.user && window.FootprintCloud && window.FootprintCloud.isConfigured()) {
@@ -221,7 +291,7 @@
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(async () => {
         try {
-          await window.FootprintCloud.saveUserRecords(state.user.uid, state.records);
+          await window.FootprintCloud.saveUserRecords(state.user.uid, state.records, state.worldRecords);
           els.statSaveHint.textContent = "已同步云端";
           els.syncStatusText.textContent = "已同步至云端（仅你可见）";
         } catch (err) {
@@ -236,8 +306,9 @@
     }
   }
 
-  function getRecord(name) {
-    const rec = state.records[name];
+  function getRecord(name, scope = state.scope) {
+    const map = scope === "world" ? state.worldRecords : state.records;
+    const rec = map[name];
     if (!rec) return { status: "unvisited", when: "", cities: [], note: "" };
     return {
       status: rec.status || (rec.visited ? "visited" : "unvisited"),
@@ -248,28 +319,34 @@
   }
 
   function setProvinceStatus(name, status) {
-    if (!META_BY_NAME.has(name)) return;
+    const meta = getPlaceMeta(name);
+    if (!meta) return;
+    const map = activeRecordsMap();
     const prev = getRecord(name);
     if (status === "unvisited" && !prev.when && prev.cities.length === 0 && !prev.note) {
-      delete state.records[name];
+      delete map[name];
     } else {
-      state.records[name] = { ...prev, status };
+      map[name] = { ...prev, status };
     }
     state.isSample = false;
-    persistRecords("已保存：" + META_BY_NAME.get(name).short);
+    persistRecords("已保存：" + meta.short);
     renderAll();
   }
 
   function cycleProvinceStatus(name) {
+    const meta = getPlaceMeta(name);
+    if (!meta) return;
     const current = getRecord(name).status;
     const next = current === "unvisited" ? "visited" : current === "visited" ? "transit" : "unvisited";
     setProvinceStatus(name, next);
     const labelMap = { visited: "已去过", transit: "路过", unvisited: "已取消点亮" };
-    showToast(`${META_BY_NAME.get(name).short} · ${labelMap[next]}`);
+    showToast(`${meta.short} · ${labelMap[next]}`);
   }
 
   function updateProvinceField(name, patch) {
-    if (!META_BY_NAME.has(name)) return;
+    const meta = getPlaceMeta(name);
+    if (!meta) return;
+    const map = activeRecordsMap();
     const prev = getRecord(name);
     const next = { ...prev, ...patch };
     if (
@@ -278,9 +355,9 @@
       next.cities.length === 0 &&
       !next.note.trim()
     ) {
-      delete state.records[name];
+      delete map[name];
     } else {
-      state.records[name] = next;
+      map[name] = next;
     }
     state.isSample = false;
     persistRecords("已自动保存");
@@ -290,19 +367,35 @@
     renderBackup();
   }
 
-  function computeStats() {
+  function computeStats(scope = state.scope) {
+    const list = scope === "world" ? WORLD_META : PROVINCE_META;
+    const map = scope === "world" ? state.worldRecords : state.records;
     let visited = 0;
     let transit = 0;
     let cities = 0;
-    for (const p of PROVINCE_META) {
-      const r = getRecord(p.name);
+    const counted = new Set();
+
+    for (const p of list) {
+      counted.add(p.name);
+      const r = getRecord(p.name, scope);
       if (r.status === "visited") visited += 1;
       if (r.status === "transit") transit += 1;
       cities += r.cities.length;
     }
-    const unvisited = PROVINCE_META.length - visited - transit;
-    const pct = ((visited / PROVINCE_META.length) * 100).toFixed(1).replace(/\.0$/, "");
-    return { visited, transit, unvisited, cities, remaining: PROVINCE_META.length - visited, pct };
+    // Include any world territory not listed in WORLD_META if user clicked it on the map
+    if (scope === "world") {
+      for (const name of Object.keys(map)) {
+        if (counted.has(name)) continue;
+        const r = getRecord(name, scope);
+        if (r.status === "visited") visited += 1;
+        if (r.status === "transit") transit += 1;
+        cities += r.cities.length;
+      }
+    }
+    const total = list.length;
+    const unvisited = Math.max(0, total - visited - transit);
+    const pct = total ? ((visited / total) * 100).toFixed(1).replace(/\.0$/, "") : "0";
+    return { total, visited, transit, unvisited, cities, remaining: Math.max(0, total - visited), pct };
   }
 
   function escapeHtml(str) {
@@ -319,6 +412,14 @@
     chinaGeoJson = await res.json();
     echarts.registerMap("china", chinaGeoJson);
     return chinaGeoJson;
+  }
+
+  async function ensureWorldGeoJson() {
+    if (worldGeoJson) return worldGeoJson;
+    const res = await fetch("./assets/world.json");
+    worldGeoJson = await res.json();
+    echarts.registerMap("world", worldGeoJson);
+    return worldGeoJson;
   }
 
   async function renderHeroPreviewMap() {
@@ -396,12 +497,21 @@
   }
 
   function buildMainMapData() {
-    return PROVINCE_META.map((p) => {
-      const r = getRecord(p.name);
-      const isSelected = state.selected === p.name;
-      const c = getProvinceColors(p.name, isSelected);
+    const selected = activeSelectedName();
+    const list = activeMetaList();
+    const names = new Set(list.map((p) => p.name));
+    const map = activeRecordsMap();
+    const extraNames =
+      state.scope === "world" ? Object.keys(map).filter((n) => !names.has(n)) : [];
+    const allNames = [...names, ...extraNames];
+
+    return allNames.map((name) => {
+      const meta = getPlaceMeta(name);
+      const r = getRecord(name);
+      const isSelected = selected === name;
+      const c = getProvinceColors(name, isSelected);
       return {
-        name: p.name,
+        name,
         value: r.status === "visited" ? 2 : r.status === "transit" ? 1 : 0,
         itemStyle: {
           areaColor: c.areaColor,
@@ -416,7 +526,7 @@
             borderWidth: 1.4,
           },
           label: {
-            show: true,
+            show: state.scope === "china",
             color: r.status === "unvisited" ? "#1F2933" : "#FFFFFF",
             fontSize: 11,
             fontWeight: 600,
@@ -426,15 +536,35 @@
     });
   }
 
+  function mapViewportForScope(scope) {
+    if (scope === "world") {
+      return { map: "world", zoom: 1.18, center: [12, 18] };
+    }
+    return { map: "china", zoom: 1.2, center: [104.5, 36.2] };
+  }
+
   function renderMainMapSeries() {
     if (!mainChart) return;
+    const vp = mapViewportForScope(state.scope);
     mainChart.setOption({
-      series: [{ type: "map", map: "china", data: buildMainMapData() }],
+      series: [
+        {
+          type: "map",
+          map: vp.map,
+          data: buildMainMapData(),
+        },
+      ],
     });
   }
 
   async function ensureMainMap() {
-    await ensureGeoJson();
+    if (state.scope === "world") {
+      await ensureWorldGeoJson();
+    } else {
+      await ensureGeoJson();
+    }
+    const vp = mapViewportForScope(state.scope);
+
     if (!mainChart) {
       mainChart = echarts.init(els.chinaMap);
       mainChart.setOption({
@@ -445,7 +575,8 @@
           padding: [10, 14],
           textStyle: { color: "#FFFFFF", fontSize: 12 },
           formatter: (params) => {
-            const meta = META_BY_NAME.get(params.name);
+            if (!params.name) return "";
+            const meta = getPlaceMeta(params.name);
             if (!meta) return "";
             const r = getRecord(params.name);
             const badge =
@@ -454,7 +585,11 @@
                 : r.status === "transit"
                 ? '<span style="color:#7FD1CB;font-weight:600">● 路过/转机</span>'
                 : '<span style="color:#AEB7C2">○ 未去过</span>';
-            const lines = [`<div style="font-weight:700;font-size:13px;margin-bottom:3px">${meta.name}</div>`, badge];
+            const title =
+              state.scope === "world" && meta.zh !== meta.name
+                ? `${meta.zh} <span style="opacity:0.65;font-weight:400;font-size:11px">${escapeHtml(meta.name)}</span>`
+                : meta.name;
+            const lines = [`<div style="font-weight:700;font-size:13px;margin-bottom:3px">${title}</div>`, badge];
             if (r.when) lines.push(`<div style="opacity:0.85;margin-top:4px">时间：${escapeHtml(r.when)}</div>`);
             if (r.cities.length) lines.push(`<div style="opacity:0.85">城市：${r.cities.map(escapeHtml).join(" · ")}</div>`);
             lines.push(
@@ -467,13 +602,13 @@
         },
         series: [
           {
-            name: "中国旅行足迹",
+            name: "旅行足迹",
             type: "map",
-            map: "china",
+            map: vp.map,
             roam: true,
-            zoom: 1.2,
-            center: [104.5, 36.2],
-            scaleLimit: { min: 0.9, max: 6 },
+            zoom: vp.zoom,
+            center: vp.center,
+            scaleLimit: { min: 0.85, max: 8 },
             selectedMode: false,
             label: { show: false },
             itemStyle: {
@@ -487,8 +622,10 @@
       });
 
       mainChart.on("click", (params) => {
-        if (!params.name || !META_BY_NAME.has(params.name)) return;
-        state.selected = params.name;
+        if (!params.name) return;
+        const meta = getPlaceMeta(params.name);
+        if (!meta) return;
+        setActiveSelectedName(params.name);
         if (state.quickMode) {
           cycleProvinceStatus(params.name);
         } else {
@@ -499,24 +636,44 @@
 
       window.addEventListener("resize", () => mainChart && mainChart.resize());
     } else {
-      renderMainMapSeries();
+      mainChart.setOption({
+        series: [
+          {
+            type: "map",
+            map: vp.map,
+            zoom: vp.zoom,
+            center: vp.center,
+            data: buildMainMapData(),
+          },
+        ],
+      });
       mainChart.resize();
     }
   }
 
   function renderStats() {
     const s = computeStats();
+    const isWorld = state.scope === "world";
+    if (els.statPrimaryLabel) els.statPrimaryLabel.textContent = isWorld ? "已点亮国家 / 地区" : "已点亮省份";
+    if (els.statPrimaryUnit) els.statPrimaryUnit.textContent = isWorld ? `/ ${s.total} 国家与地区` : "/ 34 省级行政区";
+    if (els.statTransitUnit) els.statTransitUnit.textContent = isWorld ? "国" : "省";
+    if (els.statRemainingUnit) els.statRemainingUnit.textContent = isWorld ? "国" : "省";
+
     els.statVisited.textContent = s.visited;
     els.statPercent.textContent = `${s.pct}%`;
-    els.progressFill.style.width = `${(s.visited / PROVINCE_META.length) * 100}%`;
+    els.progressFill.style.width = `${s.total ? Math.min(100, (s.visited / s.total) * 100) : 0}%`;
     els.statTransit.textContent = s.transit;
     els.statCities.textContent = s.cities;
     els.statRemaining.textContent = s.remaining;
 
-    els.filterCountAll.textContent = PROVINCE_META.length;
+    els.filterCountAll.textContent = s.total;
     els.filterCountVisited.textContent = s.visited;
     els.filterCountTransit.textContent = s.transit;
     els.filterCountUnvisited.textContent = s.unvisited;
+
+    els.scopeBtns.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.scope === state.scope);
+    });
 
     const dismissed = localStorage.getItem(SAMPLE_FLAG_KEY) === "1";
     els.sampleBanner.hidden = !(state.isSample && !dismissed && !state.user);
@@ -530,10 +687,14 @@
   }
 
   function renderDetail() {
-    const meta = META_BY_NAME.get(state.selected) || PROVINCE_META[0];
+    const isWorld = state.scope === "world";
+    const meta = getPlaceMeta(activeSelectedName()) || activeMetaList()[0];
     const r = getRecord(meta.name);
-    els.detailRegion.textContent = `${meta.region}地区 · 可随时补充`;
-    els.detailName.textContent = meta.name;
+    els.detailRegion.textContent =
+      isWorld && meta.zh !== meta.name
+        ? `${meta.region} · ${meta.name}`
+        : `${meta.region}地区 · 可随时补充`;
+    els.detailName.textContent = isWorld ? meta.zh : meta.name;
 
     els.detailBadge.className = "status-badge";
     if (r.status === "visited") {
@@ -580,29 +741,59 @@
   }
 
   function renderChecklist() {
+    const isWorld = state.scope === "world";
+    const list = activeMetaList();
+    const order = activeRegionOrder();
+    const query = (state.checklistSearch || "").trim().toLowerCase();
+
+    if (els.checklistTitle) {
+      els.checklistTitle.textContent = isWorld ? "按大洲快速点亮国家 / 地区" : "按大区快速点亮省份";
+    }
+    if (els.checklistSubtitle) {
+      els.checklistSubtitle.textContent = isWorld
+        ? "像新加坡、马尔代夫、瑞士这些地图上较小的国家，在清单里搜索点一下更快。单击循环切换：未去过 → 已去过 → 路过。"
+        : "像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。";
+    }
+
     els.regionGroups.innerHTML = "";
-    REGION_ORDER.forEach((region) => {
-      const provinces = PROVINCE_META.filter((p) => p.region === region);
-      const visitedInRegion = provinces.filter((p) => getRecord(p.name).status === "visited").length;
+    let totalShown = 0;
+
+    order.forEach((region) => {
+      const items = list.filter((p) => {
+        if (p.region !== region) return false;
+        if (!query) return true;
+        return (
+          p.short.toLowerCase().includes(query) ||
+          p.name.toLowerCase().includes(query) ||
+          region.toLowerCase().includes(query)
+        );
+      });
+      if (items.length === 0) return;
+      totalShown += items.length;
+
+      const visitedInRegion = list
+        .filter((p) => p.region === region)
+        .filter((p) => getRecord(p.name).status === "visited").length;
+      const totalInRegion = list.filter((p) => p.region === region).length;
 
       const group = document.createElement("div");
       const title = document.createElement("h3");
       title.className = "region-group-title";
-      title.innerHTML = `${region} <span class="region-group-count">已去过 ${visitedInRegion} / ${provinces.length}</span>`;
+      title.innerHTML = `${region} <span class="region-group-count">已去过 ${visitedInRegion} / ${totalInRegion}</span>`;
       group.appendChild(title);
 
       const grid = document.createElement("div");
       grid.className = "province-grid";
-      provinces.forEach((p) => {
+      items.forEach((p) => {
         const r = getRecord(p.name);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `province-tile${r.status === "visited" ? " is-visited" : r.status === "transit" ? " is-transit" : ""}`;
         const statusLabel = r.status === "visited" ? "已去过" : r.status === "transit" ? "路过" : "未去过";
         const extra = r.when ? ` · ${r.when}` : r.cities.length ? ` · ${r.cities.length} 城` : "";
-        btn.innerHTML = `<span class="tile-name">${p.short}</span><span class="tile-meta">${statusLabel}${escapeHtml(extra)}</span>`;
+        btn.innerHTML = `<span class="tile-name">${escapeHtml(p.short)}</span><span class="tile-meta">${statusLabel}${escapeHtml(extra)}</span>`;
         btn.addEventListener("click", () => {
-          state.selected = p.name;
+          setActiveSelectedName(p.name);
           cycleProvinceStatus(p.name);
         });
         grid.appendChild(btn);
@@ -611,15 +802,23 @@
       group.appendChild(grid);
       els.regionGroups.appendChild(group);
     });
+
+    if (totalShown === 0) {
+      const empty = document.createElement("p");
+      empty.className = "muted-text";
+      empty.textContent = "没有匹配的结果，换个关键词试试（支持中文或英文国家名）。";
+      els.regionGroups.appendChild(empty);
+    }
   }
 
   function renderBackup() {
     els.jsonPreview.textContent = JSON.stringify(
       {
-        version: 1,
+        version: 2,
         mode: state.user ? "cloud" : "local",
         exportedAt: new Date().toISOString(),
         records: state.records,
+        worldRecords: state.worldRecords,
       },
       null,
       2
@@ -713,6 +912,7 @@
     // Instant load from local per-uid cache first
     const cached = readLocalPayload(storageKey());
     state.records = cached ? cached.records : {};
+    state.worldRecords = cached ? cached.worldRecords || {} : {};
     await enterAppView();
 
     // Fetch authoritative cloud state
@@ -720,8 +920,9 @@
       els.syncStatusText.textContent = "正在加载你的云端足迹…";
       const remote = await window.FootprintCloud.loadUserRecords(user.uid);
       if (remote && remote.exists) {
-        state.records = remote.records;
-        writeLocalPayload(storageKey(), state.records, false);
+        state.records = remote.records || {};
+        state.worldRecords = remote.worldRecords || {};
+        writeLocalPayload(storageKey(), state.records, state.worldRecords, false);
         els.syncStatusText.textContent = "已同步至云端（仅你可见）";
         els.statSaveHint.textContent = "已同步云端";
       } else {
@@ -731,7 +932,7 @@
           state.pendingLocalMigration = localGuest.records;
         }
         els.syncStatusText.textContent = "已登录（云端暂无记录）";
-        els.statSaveHint.textContent = "点一下省份即自动存云端";
+        els.statSaveHint.textContent = "点一下即可自动存云端";
       }
       renderAll();
     } catch (err) {
@@ -827,6 +1028,34 @@
       showToast(state.quickMode ? "已开启快速点亮模式" : "已切换为仅查看模式");
     });
 
+    // Scope switcher (China / World)
+    els.scopeBtns.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const nextScope = btn.dataset.scope;
+        if (nextScope === state.scope) return;
+        state.scope = nextScope;
+        state.filter = "all";
+        els.filterPills.forEach((p) => p.classList.toggle("is-active", p.dataset.filter === "all"));
+        renderStats();
+        renderDetail();
+        renderChecklist();
+        try {
+          await ensureMainMap();
+        } catch (err) {
+          console.error("Failed to switch map scope:", err);
+          showToast("世界地图加载失败，请刷新重试");
+        }
+      });
+    });
+
+    // Checklist search
+    if (els.checklistSearchInput) {
+      els.checklistSearchInput.addEventListener("input", () => {
+        state.checklistSearch = els.checklistSearchInput.value;
+        renderChecklist();
+      });
+    }
+
     // Filter pills
     els.filterPills.forEach((pill) => {
       pill.addEventListener("click", () => {
@@ -839,30 +1068,32 @@
     // Reset zoom
     els.resetZoomBtn.addEventListener("click", () => {
       if (!mainChart) return;
-      mainChart.setOption({ series: [{ zoom: 1.2, center: [104.5, 36.2] }] });
+      const vp = mapViewportForScope(state.scope);
+      mainChart.setOption({ series: [{ zoom: vp.zoom, center: vp.center }] });
     });
 
     // Status buttons in detail panel
     els.statusBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
-        setProvinceStatus(state.selected, btn.dataset.status);
+        setProvinceStatus(activeSelectedName(), btn.dataset.status);
       });
     });
 
     // Detail inputs
     els.whenInput.addEventListener("input", () => {
-      updateProvinceField(state.selected, { when: els.whenInput.value.trim() });
+      updateProvinceField(activeSelectedName(), { when: els.whenInput.value.trim() });
     });
     els.noteInput.addEventListener("input", () => {
-      updateProvinceField(state.selected, { note: els.noteInput.value });
+      updateProvinceField(activeSelectedName(), { note: els.noteInput.value });
     });
 
     const addCity = () => {
       const val = els.cityInput.value.trim();
       if (!val) return;
-      const r = getRecord(state.selected);
+      const name = activeSelectedName();
+      const r = getRecord(name);
       if (!r.cities.includes(val)) {
-        updateProvinceField(state.selected, { cities: [...r.cities, val] });
+        updateProvinceField(name, { cities: [...r.cities, val] });
         renderDetail();
       }
       els.cityInput.value = "";
@@ -879,10 +1110,11 @@
     // Sample banner
     els.clearSampleBtn.addEventListener("click", () => {
       state.records = {};
+      state.worldRecords = {};
       state.isSample = false;
       persistRecords("已清空，开始记录吧");
       renderAll();
-      showToast("已清空示例，点一下省份就能点亮！");
+      showToast("已清空示例，点一下地图就能点亮！");
     });
     els.dismissSampleBtn.addEventListener("click", () => {
       localStorage.setItem(SAMPLE_FLAG_KEY, "1");
@@ -911,6 +1143,9 @@
           const incoming = parsed.records || parsed;
           if (!incoming || typeof incoming !== "object") throw new Error("Invalid format");
           state.records = incoming;
+          if (parsed.worldRecords && typeof parsed.worldRecords === "object") {
+            state.worldRecords = parsed.worldRecords;
+          }
           state.isSample = false;
           persistRecords("已从备份恢复");
           renderAll();
@@ -934,16 +1169,18 @@
 
     els.loadDemoBtn.addEventListener("click", () => {
       state.records = structuredClone(SAMPLE_DATA);
+      state.worldRecords = structuredClone(SAMPLE_WORLD_DATA);
       state.isSample = !state.user;
       localStorage.removeItem(SAMPLE_FLAG_KEY);
       persistRecords("已载入示例足迹");
       renderAll();
-      showToast("已载入 6 个示例省份");
+      showToast("已载入中国与世界示例足迹");
     });
 
     els.clearAllBtn.addEventListener("click", () => {
-      if (!confirm("确定清空全部足迹记录吗？建议先导出 JSON 备份。")) return;
+      if (!confirm("确定清空全部中国与世界足迹记录吗？建议先导出 JSON 备份。")) return;
       state.records = {};
+      state.worldRecords = {};
       state.isSample = false;
       persistRecords("已清空全部记录");
       renderAll();

@@ -1462,3 +1462,58 @@ textarea {
   line-height: 1.6;
   word-break: break-word;
 }
+
+/* ==================== Scope Switcher (China / World) ==================== */
+.scope-switcher {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.scope-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.scope-btn:hover {
+  color: var(--ink);
+}
+
+.scope-btn.is-active {
+  background: var(--terracotta);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+}
+
+.list-header-flex {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.list-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.list-search {
+  width: 200px;
+  padding: 6px 12px;
+  font-size: 12px;
+}

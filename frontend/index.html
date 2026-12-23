@@ -110,7 +110,7 @@
 
         <nav class="nav-tabs" role="tablist" aria-label="视图切换">
           <button class="nav-tab is-active" data-view="map" role="tab" aria-selected="true">地图总览</button>
-          <button class="nav-tab" data-view="list" role="tab" aria-selected="false">省份清单</button>
+          <button class="nav-tab" data-view="list" role="tab" aria-selected="false">足迹清单</button>
           <button class="nav-tab" data-view="backup" role="tab" aria-selected="false">数据备份</button>
         </nav>
 
@@ -157,12 +157,12 @@
       <section class="stats-strip" aria-label="旅行统计">
         <div class="stat-card stat-card-wide">
           <div class="stat-head">
-            <span class="stat-label">已点亮省份</span>
+            <span class="stat-label" id="statPrimaryLabel">已点亮省份</span>
             <span class="stat-percent" id="statPercent">0%</span>
           </div>
           <div class="stat-value-row">
             <strong class="stat-value" id="statVisited">0</strong>
-            <span class="stat-unit">/ 34 省级行政区</span>
+            <span class="stat-unit" id="statPrimaryUnit">/ 34 省级行政区</span>
           </div>
           <div class="progress-track" aria-hidden="true">
             <div class="progress-fill" id="progressFill" style="width: 0%"></div>
@@ -173,7 +173,7 @@
           <span class="stat-label">路过 / 转机</span>
           <div class="stat-value-row">
             <strong class="stat-value stat-teal" id="statTransit">0</strong>
-            <span class="stat-unit">省</span>
+            <span class="stat-unit" id="statTransitUnit">省</span>
           </div>
           <span class="stat-hint">不计入正式点亮</span>
         </div>
@@ -191,7 +191,7 @@
           <span class="stat-label">待解锁版图</span>
           <div class="stat-value-row">
             <strong class="stat-value stat-muted" id="statRemaining">34</strong>
-            <span class="stat-unit">省</span>
+            <span class="stat-unit" id="statRemainingUnit">省</span>
           </div>
           <span class="stat-hint" id="statSaveHint">自动保存中</span>
         </div>
@@ -202,6 +202,10 @@
         <div class="workspace-grid">
           <div class="map-card">
             <div class="map-toolbar">
+              <div class="scope-switcher" role="group" aria-label="地图范围切换">
+                <button class="scope-btn is-active" data-scope="china" type="button">中国 34 省</button>
+                <button class="scope-btn" data-scope="world" type="button">世界国家</button>
+              </div>
               <div class="filter-pills" role="group" aria-label="状态筛选">
                 <button class="pill is-active" data-filter="all" type="button">全部 <span id="filterCountAll">34</span></button>
                 <button class="pill" data-filter="visited" type="button">已去过 <span id="filterCountVisited">0</span></button>
@@ -269,13 +273,20 @@
         </div>
       </section>
 
-      <!-- View 2: Quick Province Checklist -->
+      <!-- View 2: Quick Checklist -->
       <section id="view-list" class="view-panel" hidden>
         <div class="list-card">
-          <div class="list-header">
+          <div class="list-header list-header-flex">
             <div>
-              <h2>按大区快速点亮</h2>
-              <p class="muted-text">像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。</p>
+              <h2 id="checklistTitle">按大区快速点亮</h2>
+              <p class="muted-text" id="checklistSubtitle">像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。</p>
+            </div>
+            <div class="list-controls">
+              <div class="scope-switcher" role="group" aria-label="清单范围切换">
+                <button class="scope-btn is-active" data-scope="china" type="button">中国 34 省</button>
+                <button class="scope-btn" data-scope="world" type="button">世界国家</button>
+              </div>
+              <input id="checklistSearchInput" class="text-input list-search" type="search" placeholder="搜索省份或国家…" />
             </div>
           </div>
           <div id="regionGroups" class="region-groups"></div>
@@ -417,6 +428,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="./assets/echarts.min.js"></script>
+  <script src="./world-countries.js"></script>
   <script src="./firebase-config.js"></script>
   <script type="module" src="./firebase-sync.js"></script>
   <script src="./ai-assistant.js"></script>
