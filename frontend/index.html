@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>足迹 · 中国 — 个人旅行足迹地图</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ==================== Unauthenticated Landing View ==================== -->
+  <div id="landingView" class="landing-view">
+    <header class="landing-header">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </span>
+          <div>
+            <h1 class="brand-title">足迹 · 中国</h1>
+            <p class="brand-subtitle">个人旅行足迹手账</p>
+          </div>
+        </div>
+        <button id="landingTopLoginBtn" class="btn-secondary" type="button">Google 登录</button>
+      </div>
+    </header>
+
+    <main class="landing-main">
+      <section class="hero-grid">
+        <div class="hero-copy">
+          <span class="hero-eyebrow">隐私优先 · 免费云端同步</span>
+          <h2 class="hero-title">点亮你走过的<br />每一省山河</h2>
+          <p class="hero-desc">
+            一个温暖、轻量的个人中国旅行足迹地图。记不清什么时候去的也没关系——点一下省份就能标亮，城市、年份和手账笔记随时补。
+          </p>
+
+          <div class="hero-actions">
+            <button id="landingLoginBtn" class="btn-google" type="button">
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+              </svg>
+              <span>使用 Google 账号登录</span>
+            </button>
+            <button id="landingTrialBtn" class="btn-ghost" type="button">先本地试用看看</button>
+          </div>
+
+          <p class="hero-privacy-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            数据按登录账号独立隔离（Firestore <code>users/{uid}</code>），仅你自己可见，互不干扰。
+          </p>
+        </div>
+
+        <div class="hero-preview-card" aria-label="示例地图效果预览">
+          <div class="preview-card-head">
+            <span class="preview-pill">示例预览（非个人数据）</span>
+            <span class="preview-stat">已点亮 <strong>7</strong> / 34 省</span>
+          </div>
+          <div id="heroPreviewMap" class="hero-preview-map"></div>
+        </div>
+      </section>
+
+      <section class="features-grid" aria-label="核心特性">
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-terracotta">01</span>
+          <h3>真实 34 省中国地图</h3>
+          <p>内置标准省级 GeoJSON 边界与南海诸岛，支持滚轮缩放、拖拽与省份高亮，告别粗糙卡通图。</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-teal">02</span>
+          <h3>一键快速点亮</h3>
+          <p>忘了具体年份也没关系，单击即可切换「已去过 / 路过 / 未去过」，城市、时间与备注想起来再补。</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon feature-icon-ink">03</span>
+          <h3>个人数据隐私隔离</h3>
+          <p>基于 Firebase Auth 与 Firestore 安全规则，每个人拥有独立空间，换手机或电脑登录都能自动同步。</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <span>足迹 · 中国 — 轻量个人旅行手账，可 $0/月免费部署于 Firebase Spark 计划</span>
+    </footer>
+  </div>
+
+  <!-- ==================== Authenticated App View ==================== -->
+  <div id="appView" class="app-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </span>
+          <div>
+            <h1 class="brand-title">足迹 · 中国</h1>
+            <p class="brand-subtitle" id="syncStatusText">个人旅行足迹手账</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist" aria-label="视图切换">
+          <button class="nav-tab is-active" data-view="map" role="tab" aria-selected="true">地图总览</button>
+          <button class="nav-tab" data-view="list" role="tab" aria-selected="false">省份清单</button>
+          <button class="nav-tab" data-view="backup" role="tab" aria-selected="false">数据备份</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="aiOpenBtn" class="ai-trigger-btn" type="button" title="打开 AI 助手（使用你自己的 Gemini API Key，仅存浏览器本地）">
+            <span aria-hidden="true">✦</span>
+            <span>AI 助手</span>
+          </button>
+
+          <button id="quickModeBtn" class="mode-toggle is-on" type="button" title="开启后点击省份直接切换：未去过 → 已去过 → 路过 → 未去过">
+            <span class="mode-dot"></span>
+            <span id="quickModeLabel">快速点亮：开</span>
+          </button>
+
+          <div class="user-menu">
+            <img id="userAvatar" class="user-avatar" alt="" hidden />
+            <span id="userBadge" class="user-badge">本地试用</span>
+            <button id="authActionBtn" class="btn-ghost-sm" type="button">返回首页</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Migration banner: shown when logged in with empty cloud and non-empty local guest records -->
+      <div id="migrateBanner" class="sample-banner migrate-banner" hidden>
+        <span>检测到你这台浏览器里还有 <strong id="migrateCount">0</strong> 条本地记录，要一键导入到你的 Google 云端空间吗？</span>
+        <div class="sample-banner-actions">
+          <button id="migrateBtn" class="btn-primary-sm" type="button">一键导入云端</button>
+          <button id="dismissMigrateBtn" class="btn-icon-sm" type="button" aria-label="忽略">×</button>
+        </div>
+      </div>
+
+      <!-- Optional sample data banner -->
+      <div id="sampleBanner" class="sample-banner" hidden>
+        <span>当前展示 <strong>示例足迹</strong>，方便先看点亮效果。点击右侧即可清空从 0 开始记录。</span>
+        <div class="sample-banner-actions">
+          <button id="clearSampleBtn" class="btn-ghost-sm" type="button">清空开始记录</button>
+          <button id="dismissSampleBtn" class="btn-icon-sm" type="button" aria-label="关闭提示">×</button>
+        </div>
+      </div>
+
+      <!-- Stats strip -->
+      <section class="stats-strip" aria-label="旅行统计">
+        <div class="stat-card stat-card-wide">
+          <div class="stat-head">
+            <span class="stat-label">已点亮省份</span>
+            <span class="stat-percent" id="statPercent">0%</span>
+          </div>
+          <div class="stat-value-row">
+            <strong class="stat-value" id="statVisited">0</strong>
+            <span class="stat-unit">/ 34 省级行政区</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">路过 / 转机</span>
+          <div class="stat-value-row">
+            <strong class="stat-value stat-teal" id="statTransit">0</strong>
+            <span class="stat-unit">省</span>
+          </div>
+          <span class="stat-hint">不计入正式点亮</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">已记录城市</span>
+          <div class="stat-value-row">
+            <strong class="stat-value" id="statCities">0</strong>
+            <span class="stat-unit">座</span>
+          </div>
+          <span class="stat-hint">想起来再补即可</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">待解锁版图</span>
+          <div class="stat-value-row">
+            <strong class="stat-value stat-muted" id="statRemaining">34</strong>
+            <span class="stat-unit">省</span>
+          </div>
+          <span class="stat-hint" id="statSaveHint">自动保存中</span>
+        </div>
+      </section>
+
+      <!-- View 1: Map Overview -->
+      <section id="view-map" class="view-panel is-active">
+        <div class="workspace-grid">
+          <div class="map-card">
+            <div class="map-toolbar">
+              <div class="filter-pills" role="group" aria-label="状态筛选">
+                <button class="pill is-active" data-filter="all" type="button">全部 <span id="filterCountAll">34</span></button>
+                <button class="pill" data-filter="visited" type="button">已去过 <span id="filterCountVisited">0</span></button>
+                <button class="pill" data-filter="transit" type="button">路过 <span id="filterCountTransit">0</span></button>
+                <button class="pill" data-filter="unvisited" type="button">未去过 <span id="filterCountUnvisited">34</span></button>
+              </div>
+              <button id="resetZoomBtn" class="btn-ghost-sm" type="button">重置视图</button>
+            </div>
+
+            <div class="map-stage">
+              <div id="chinaMap" class="china-map" role="img" aria-label="中国 34 省旅行足迹交互地图"></div>
+            </div>
+
+            <div class="map-footer">
+              <div class="legend">
+                <span class="legend-item"><i class="swatch swatch-visited"></i>已去过</span>
+                <span class="legend-item"><i class="swatch swatch-transit"></i>路过 / 转机</span>
+                <span class="legend-item"><i class="swatch swatch-unvisited"></i>未去过</span>
+              </div>
+              <p class="map-tip" id="mapTip">快速点亮模式：单击省份直接切换状态；可滚轮缩放、拖拽地图</p>
+            </div>
+          </div>
+
+          <aside class="detail-panel" aria-label="省份详情面板">
+            <div class="detail-header">
+              <div>
+                <p class="detail-eyebrow" id="detailRegion">请选择一个省份</p>
+                <h2 class="detail-title" id="detailName">—</h2>
+              </div>
+              <span class="status-badge" id="detailBadge">未去过</span>
+            </div>
+
+            <div class="detail-section">
+              <span class="field-label">一键切换状态</span>
+              <div class="status-switcher" role="group" aria-label="切换省份状态">
+                <button class="status-btn" data-status="visited" type="button">已去过</button>
+                <button class="status-btn" data-status="transit" type="button">路过</button>
+                <button class="status-btn" data-status="unvisited" type="button">未去过</button>
+              </div>
+            </div>
+
+            <div class="detail-section">
+              <label class="field-label" for="whenInput">什么时候去的 <span class="optional-tag">可选</span></label>
+              <input id="whenInput" class="text-input" type="text" placeholder="记不清可留空，也可写 2019 或 早年去过" />
+            </div>
+
+            <div class="detail-section">
+              <label class="field-label" for="cityInput">去过的城市 / 景点 <span class="optional-tag">可选</span></label>
+              <div class="city-input-row">
+                <input id="cityInput" class="text-input" type="text" placeholder="输入后按回车添加，例如：成都" />
+                <button id="addCityBtn" class="btn-secondary" type="button">添加</button>
+              </div>
+              <div id="cityChips" class="city-chips"></div>
+            </div>
+
+            <div class="detail-section detail-grow">
+              <label class="field-label" for="noteInput">旅行手账备注 <span class="optional-tag">可选</span></label>
+              <textarea id="noteInput" class="textarea-input" placeholder="记一句难忘的风景、美食，或者完全留空……"></textarea>
+            </div>
+
+            <div class="detail-footer">
+              <span class="save-indicator" id="saveIndicator">所有修改会自动保存</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- View 2: Quick Province Checklist -->
+      <section id="view-list" class="view-panel" hidden>
+        <div class="list-card">
+          <div class="list-header">
+            <div>
+              <h2>按大区快速点亮</h2>
+              <p class="muted-text">像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。</p>
+            </div>
+          </div>
+          <div id="regionGroups" class="region-groups"></div>
+        </div>
+      </section>
+
+      <!-- View 3: Data Backup & Cloud Readiness -->
+      <section id="view-backup" class="view-panel" hidden>
+        <div class="backup-grid">
+          <div class="backup-card">
+            <h2>备份与恢复</h2>
+            <p class="muted-text" id="backupDesc">登录 Google 账号后，记录会自动同步至你私有的 Firestore 空间（<code>users/{uid}</code>），同时也可随时导出 JSON 备份。</p>
+            <div class="backup-actions">
+              <button id="exportBtn" class="btn-primary" type="button">导出 JSON 备份</button>
+              <label class="btn-secondary file-label">
+                导入 JSON 恢复
+                <input id="importInput" type="file" accept="application/json,.json" hidden />
+              </label>
+              <button id="copyJsonBtn" class="btn-ghost" type="button">复制 JSON</button>
+            </div>
+            <pre id="jsonPreview" class="json-preview"></pre>
+          </div>
+
+          <div class="backup-card">
+            <h2>危险操作与示例</h2>
+            <p class="muted-text">如果你想重新体验点亮效果，或清空重新开始记录，可以在这里操作。</p>
+            <div class="backup-actions-col">
+              <button id="loadDemoBtn" class="btn-secondary" type="button">重新载入示例足迹（6 省）</button>
+              <button id="clearAllBtn" class="btn-danger-outline" type="button">清空全部足迹记录</button>
+            </div>
+            <div class="cloud-note">
+              <h3>隐私与免费额度说明</h3>
+              <p>已内置 <code>firestore.rules</code> 安全规则：<strong>个人存个人的，仅登录账号本人可读可写</strong>。使用 Firebase Spark 免费计划（$0/月，无需绑卡）。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Friendly Setup Modal when Firebase config is not filled yet -->
+  <div id="setupModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+      <div class="modal-head">
+        <h3 id="setupModalTitle">还没填入 Firebase 配置</h3>
+        <button id="closeSetupModalBtn" class="btn-icon-sm" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="muted-text">Google 登录和云端隐私隔离已接好，只需在 Firebase 免费建一个项目并把配置粘贴到 <code>firebase-config.js</code>：</p>
+      <ol class="setup-steps">
+        <li>打开 Firebase Console 新建项目（选 Spark 免费计划，不用绑卡）</li>
+        <li>开启 <strong>Authentication → Google 登录</strong> 与 <strong>Firestore（us-central1）</strong></li>
+        <li>将 Web 应用配置填入 <code>firebase-config.js</code>，然后执行 <code>firebase deploy</code></li>
+      </ol>
+      <p class="muted-text">详细步骤见项目里的 <code>FIREBASE_SETUP.md</code>。</p>
+      <div class="modal-actions">
+        <button id="setupEnterTrialBtn" class="btn-primary" type="button">先本地试用看看</button>
+        <button id="setupDismissBtn" class="btn-secondary" type="button">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Assistant Modal (BYOK Gemini API Key stored ONLY in localStorage) -->
+  <div id="aiModal" class="modal-backdrop" hidden>
+    <div class="modal-card ai-modal-card" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+      <div class="modal-head">
+        <div class="ai-modal-title-wrap">
+          <span class="ai-sparkle" aria-hidden="true">✦</span>
+          <h3 id="aiModalTitle">AI 旅行助手</h3>
+          <span class="optional-tag">自备 Key · 仅存本地</span>
+        </div>
+        <button id="closeAiModalBtn" class="btn-icon-sm" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <!-- Key Settings bar -->
+      <div class="ai-key-box">
+        <div class="ai-key-head">
+          <label class="field-label" for="geminiKeyInput">Google AI Studio API Key</label>
+          <a class="ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">免费获取 Key ↗</a>
+        </div>
+        <div class="ai-key-row">
+          <input id="geminiKeyInput" class="text-input" type="password" autocomplete="off" placeholder="粘贴你的 AIza... Key（仅存本地）" />
+          <select id="geminiModelSelect" class="select-input" aria-label="选择 Gemini 模型">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          </select>
+          <button id="saveGeminiKeyBtn" class="btn-secondary" type="button">保存</button>
+        </div>
+        <p class="ai-key-status" id="geminiKeyStatus">未配置 Key · 配置后即可免费使用（不会写入 Firestore 或源码）</p>
+      </div>
+
+      <!-- Feature tabs -->
+      <div class="ai-tabs" role="tablist">
+        <button class="ai-tab is-active" data-ai-tab="parse" type="button">一句话批量点亮</button>
+        <button class="ai-tab" data-ai-tab="recommend" type="button">下一站推荐</button>
+        <button class="ai-tab" data-ai-tab="summary" type="button">足迹总结文案</button>
+      </div>
+
+      <!-- Persistent inline error box (clearly readable inside modal) -->
+      <div id="aiErrorBox" class="ai-error-box" role="alert" hidden></div>
+
+      <!-- Tab 1: Natural language batch mark -->
+      <div id="aiTab-parse" class="ai-tab-panel is-active">
+        <textarea id="aiParseInput" class="textarea-input ai-textarea" placeholder="例：我去过北京、上海、成都、九寨沟，小时候去过三亚，在广州转过一次机……"></textarea>
+        <div class="ai-action-row">
+          <button id="aiParseBtn" class="btn-primary" type="button">AI 智能识别</button>
+          <span class="stat-hint">识别后会先让你确认，不会直接覆盖</span>
+        </div>
+        <div id="aiParseResult" class="ai-parse-result" hidden>
+          <div id="aiParseList" class="ai-parse-list"></div>
+          <div class="ai-action-row">
+            <button id="aiApplyParsedBtn" class="btn-primary" type="button">确认点亮所选</button>
+            <button id="aiClearParsedBtn" class="btn-ghost-sm" type="button">清除结果</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Next destination recommender -->
+      <div id="aiTab-recommend" class="ai-tab-panel" hidden>
+        <input id="aiPrefInput" class="text-input" type="text" placeholder="可选偏好：例如 自然风光、美食、周末3天、适合秋天……" />
+        <div class="ai-action-row">
+          <button id="aiRecommendBtn" class="btn-primary" type="button">推荐 3 个未去过的省</button>
+        </div>
+        <div id="aiRecommendOutput" class="ai-text-output" hidden></div>
+      </div>
+
+      <!-- Tab 3: Shareable summary generator -->
+      <div id="aiTab-summary" class="ai-tab-panel" hidden>
+        <p class="muted-text">根据你当前点亮的省份和城市，生成一段温暖有趣的朋友圈 / 小红书足迹文案。</p>
+        <div class="ai-action-row">
+          <button id="aiSummaryBtn" class="btn-primary" type="button">生成我的足迹总结</button>
+          <button id="aiCopySummaryBtn" class="btn-ghost-sm" type="button" hidden>复制文案</button>
+        </div>
+        <div id="aiSummaryOutput" class="ai-text-output" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./assets/echarts.min.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script type="module" src="./firebase-sync.js"></script>
+  <script src="./ai-assistant.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

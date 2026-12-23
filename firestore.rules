@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 严格按登录用户 uid 隔离：任何人都无法读写其他人的足迹数据
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // 默认拒绝其他所有路径
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
