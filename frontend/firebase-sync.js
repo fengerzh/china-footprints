@@ -68,26 +68,28 @@ window.FootprintCloud = {
     const ref = sdk.fsMod.doc(db, "users", uid, "data", "footprints");
     const snap = await sdk.fsMod.getDoc(ref);
     if (!snap.exists()) {
-      return { exists: false, records: {}, worldRecords: {} };
+      return { exists: false, records: {}, cityRecords: {}, worldRecords: {} };
     }
     const data = snap.data() || {};
     return {
       exists: true,
       records: data.records && typeof data.records === "object" ? data.records : {},
+      cityRecords: data.cityRecords && typeof data.cityRecords === "object" ? data.cityRecords : {},
       worldRecords: data.worldRecords && typeof data.worldRecords === "object" ? data.worldRecords : {},
       updatedAt: data.updatedAt || null,
     };
   },
 
-  async saveUserRecords(uid, records, worldRecords) {
+  async saveUserRecords(uid, records, worldRecords, cityRecords) {
     const ok = await ensureInitialized();
     if (!ok || !uid) return false;
     const ref = sdk.fsMod.doc(db, "users", uid, "data", "footprints");
     await sdk.fsMod.setDoc(
       ref,
       {
-        version: 2,
+        version: 3,
         records: records || {},
+        cityRecords: cityRecords || {},
         worldRecords: worldRecords || {},
         updatedAt: sdk.fsMod.serverTimestamp(),
       },

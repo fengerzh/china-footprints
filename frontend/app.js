@@ -58,6 +58,28 @@
   const WORLD_REGION_ORDER = window.WORLD_REGION_ORDER || ["亚洲", "欧洲", "北美洲", "南美洲", "大洋洲", "非洲"];
   const WORLD_META_BY_NAME = new Map(WORLD_META.map((c) => [c.name, c]));
 
+  const CITY_META = Object.entries(window.CHINA_CITY_MAP || {}).map(([name, info]) => ({
+    name,
+    short: info.short,
+    province: info.province,
+    region: info.province,
+    bigRegion: info.region,
+  }));
+  const CITY_PROVINCE_ORDER = PROVINCE_META.map((p) => p.name);
+  const CITY_META_BY_NAME = new Map(CITY_META.map((c) => [c.name, c]));
+
+  const SAMPLE_CITY_DATA = {
+    "北京市": { status: "visited", when: "2023-10", cities: ["故宫", "颐和园"], note: "秋天的银杏很好看。" },
+    "上海市": { status: "visited", when: "早年去过", cities: ["外滩", "静安"], note: "" },
+    "成都市": { status: "visited", when: "2024-05", cities: ["宽窄巷子", "熊猫基地"], note: "火锅和茶馆太舒服了。" },
+    "乐山市": { status: "visited", when: "2024-05", cities: ["乐山大佛"], note: "" },
+    "阿坝藏族羌族自治州": { status: "visited", when: "2024-05", cities: ["九寨沟"], note: "" },
+    "大理白族自治州": { status: "visited", when: "2025-10", cities: ["洱海", "喜洲"], note: "" },
+    "丽江市": { status: "visited", when: "2025-10", cities: ["古城"], note: "" },
+    "杭州市": { status: "visited", when: "", cities: ["西湖"], note: "" },
+    "广州市": { status: "transit", when: "2024", cities: ["白云机场"], note: "转机吃早茶。" },
+  };
+
   const SAMPLE_DATA = {
     "北京市": { status: "visited", when: "2023-10", cities: ["故宫", "颐和园"], note: "秋天的银杏很好看。" },
     "上海市": { status: "visited", when: "早年去过", cities: ["外滩", "静安"], note: "" },
@@ -86,10 +108,12 @@
   const HERO_PREVIEW_TRANSIT = new Set(["广东省", "湖北省"]);
 
   let state = {
-    scope: "china", // "china" | "world"
+    scope: "china", // "china" | "cities" | "world"
     records: {},
+    cityRecords: {},
     worldRecords: {},
     selected: "四川省",
+    selectedCity: "成都市",
     selectedWorld: "Japan",
     quickMode: true,
     filter: "all",
@@ -103,6 +127,7 @@
   };
 
   let chinaGeoJson = null;
+  let chinaCitiesGeoJson = null;
   let worldGeoJson = null;
   let mainChart = null;
   let heroChart = null;
@@ -206,6 +231,7 @@
       if (!parsed || typeof parsed !== "object") return null;
       return {
         records: parsed.records && typeof parsed.records === "object" ? parsed.records : {},
+        cityRecords: parsed.cityRecords && typeof parsed.cityRecords === "object" ? parsed.cityRecords : {},
         worldRecords: parsed.worldRecords && typeof parsed.worldRecords === "object" ? parsed.worldRecords : {},
         isSample: Boolean(parsed._isSample),
       };
@@ -214,15 +240,16 @@
     }
   }
 
-  function writeLocalPayload(key, records, worldRecords, isSample) {
+  function writeLocalPayload(key, records, worldRecords, cityRecords, isSample) {
     try {
       localStorage.setItem(
         key,
         JSON.stringify({
-          version: 2,
+          version: 3,
           _isSample: isSample,
           updatedAt: new Date().toISOString(),
           records,
+          cityRecords: cityRecords || {},
           worldRecords: worldRecords || {},
         })
       );
@@ -235,38 +262,52 @@
     const saved = readLocalPayload(LOCAL_STORAGE_KEY);
     if (saved) {
       state.records = saved.records;
+      state.cityRecords = saved.cityRecords || {};
       state.worldRecords = saved.worldRecords || {};
       state.isSample = saved.isSample;
     } else {
       state.records = structuredClone(SAMPLE_DATA);
+      state.cityRecords = structuredClone(SAMPLE_CITY_DATA);
       state.worldRecords = structuredClone(SAMPLE_WORLD_DATA);
       state.isSample = true;
     }
   }
 
   function activeMetaList() {
-    return state.scope === "world" ? WORLD_META : PROVINCE_META;
+    if (state.scope === "world") return WORLD_META;
+    if (state.scope === "cities") return CITY_META;
+    return PROVINCE_META;
   }
 
   function activeMetaByName() {
-    return state.scope === "world" ? WORLD_META_BY_NAME : META_BY_NAME;
+    if (state.scope === "world") return WORLD_META_BY_NAME;
+    if (state.scope === "cities") return CITY_META_BY_NAME;
+    return META_BY_NAME;
   }
 
   function activeRegionOrder() {
-    return state.scope === "world" ? WORLD_REGION_ORDER : REGION_ORDER;
+    if (state.scope === "world") return WORLD_REGION_ORDER;
+    if (state.scope === "cities") return CITY_PROVINCE_ORDER;
+    return REGION_ORDER;
   }
 
   function activeRecordsMap() {
-    return state.scope === "world" ? state.worldRecords : state.records;
+    if (state.scope === "world") return state.worldRecords;
+    if (state.scope === "cities") return state.cityRecords;
+    return state.records;
   }
 
   function activeSelectedName() {
-    return state.scope === "world" ? state.selectedWorld : state.selected;
+    if (state.scope === "world") return state.selectedWorld;
+    if (state.scope === "cities") return state.selectedCity;
+    return state.selected;
   }
 
   function setActiveSelectedName(name) {
     if (state.scope === "world") {
       state.selectedWorld = name;
+    } else if (state.scope === "cities") {
+      state.selectedCity = name;
     } else {
       state.selected = name;
     }
@@ -278,11 +319,14 @@
     if (state.scope === "world") {
       return { name, short: name, zh: name, region: "其他地区" };
     }
+    if (state.scope === "cities") {
+      return { name, short: name, province: "其他", region: "其他" };
+    }
     return null;
   }
 
   function persistRecords(note = "已自动保存") {
-    writeLocalPayload(storageKey(), state.records, state.worldRecords, state.isSample);
+    writeLocalPayload(storageKey(), state.records, state.worldRecords, state.cityRecords, state.isSample);
     els.saveIndicator.textContent = note;
 
     if (state.user && window.FootprintCloud && window.FootprintCloud.isConfigured()) {
@@ -291,7 +335,7 @@
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(async () => {
         try {
-          await window.FootprintCloud.saveUserRecords(state.user.uid, state.records, state.worldRecords);
+          await window.FootprintCloud.saveUserRecords(state.user.uid, state.records, state.worldRecords, state.cityRecords);
           els.statSaveHint.textContent = "已同步云端";
           els.syncStatusText.textContent = "已同步至云端（仅你可见）";
         } catch (err) {
@@ -307,7 +351,7 @@
   }
 
   function getRecord(name, scope = state.scope) {
-    const map = scope === "world" ? state.worldRecords : state.records;
+    const map = scope === "world" ? state.worldRecords : scope === "cities" ? state.cityRecords : state.records;
     const rec = map[name];
     if (!rec) return { status: "unvisited", when: "", cities: [], note: "" };
     return {
@@ -368,8 +412,8 @@
   }
 
   function computeStats(scope = state.scope) {
-    const list = scope === "world" ? WORLD_META : PROVINCE_META;
-    const map = scope === "world" ? state.worldRecords : state.records;
+    const list = scope === "world" ? WORLD_META : scope === "cities" ? CITY_META : PROVINCE_META;
+    const map = scope === "world" ? state.worldRecords : scope === "cities" ? state.cityRecords : state.records;
     let visited = 0;
     let transit = 0;
     let cities = 0;
@@ -412,6 +456,14 @@
     chinaGeoJson = await res.json();
     echarts.registerMap("china", chinaGeoJson);
     return chinaGeoJson;
+  }
+
+  async function ensureChinaCitiesGeoJson() {
+    if (chinaCitiesGeoJson) return chinaCitiesGeoJson;
+    const res = await fetch("./assets/china-cities.json");
+    chinaCitiesGeoJson = await res.json();
+    echarts.registerMap("china-cities", chinaCitiesGeoJson);
+    return chinaCitiesGeoJson;
   }
 
   async function ensureWorldGeoJson() {
@@ -491,7 +543,7 @@
       areaColor,
       hoverColor,
       borderColor: isSelected ? "#1F2933" : "#FAF8F5",
-      borderWidth: isSelected ? 1.8 : 0.9,
+      borderWidth: isSelected ? 1.8 : state.scope === "cities" ? 0.45 : 0.9,
       opacity: dimmed ? 0.55 : 1,
     };
   }
@@ -540,6 +592,9 @@
     if (scope === "world") {
       return { map: "world", zoom: 1.18, center: [12, 18] };
     }
+    if (scope === "cities") {
+      return { map: "china-cities", zoom: 1.2, center: [104.5, 36.2] };
+    }
     return { map: "china", zoom: 1.2, center: [104.5, 36.2] };
   }
 
@@ -560,6 +615,8 @@
   async function ensureMainMap() {
     if (state.scope === "world") {
       await ensureWorldGeoJson();
+    } else if (state.scope === "cities") {
+      await ensureChinaCitiesGeoJson();
     } else {
       await ensureGeoJson();
     }
@@ -654,10 +711,23 @@
   function renderStats() {
     const s = computeStats();
     const isWorld = state.scope === "world";
-    if (els.statPrimaryLabel) els.statPrimaryLabel.textContent = isWorld ? "已点亮国家 / 地区" : "已点亮省份";
-    if (els.statPrimaryUnit) els.statPrimaryUnit.textContent = isWorld ? `/ ${s.total} 国家与地区` : "/ 34 省级行政区";
-    if (els.statTransitUnit) els.statTransitUnit.textContent = isWorld ? "国" : "省";
-    if (els.statRemainingUnit) els.statRemainingUnit.textContent = isWorld ? "国" : "省";
+    const isCities = state.scope === "cities";
+    if (els.statPrimaryLabel) {
+      els.statPrimaryLabel.textContent = isWorld
+        ? "已点亮国家 / 地区"
+        : isCities
+          ? "已点亮地级市"
+          : "已点亮省份";
+    }
+    if (els.statPrimaryUnit) {
+      els.statPrimaryUnit.textContent = isWorld
+        ? `/ ${s.total} 国家与地区`
+        : isCities
+          ? `/ ${s.total} 个市级单元`
+          : "/ 34 省级行政区";
+    }
+    if (els.statTransitUnit) els.statTransitUnit.textContent = isWorld ? "国" : isCities ? "市" : "省";
+    if (els.statRemainingUnit) els.statRemainingUnit.textContent = isWorld ? "国" : isCities ? "市" : "省";
 
     els.statVisited.textContent = s.visited;
     els.statPercent.textContent = `${s.pct}%`;
@@ -688,11 +758,13 @@
 
   function renderDetail() {
     const isWorld = state.scope === "world";
+    const isCities = state.scope === "cities";
     const meta = getPlaceMeta(activeSelectedName()) || activeMetaList()[0];
     const r = getRecord(meta.name);
-    els.detailRegion.textContent =
-      isWorld && meta.zh !== meta.name
-        ? `${meta.region} · ${meta.name}`
+    els.detailRegion.textContent = isWorld && meta.zh !== meta.name
+      ? `${meta.region} · ${meta.name}`
+      : isCities
+        ? `${meta.province || meta.region} · 地级市/地区`
         : `${meta.region}地区 · 可随时补充`;
     els.detailName.textContent = isWorld ? meta.zh : meta.name;
 
@@ -742,17 +814,24 @@
 
   function renderChecklist() {
     const isWorld = state.scope === "world";
+    const isCities = state.scope === "cities";
     const list = activeMetaList();
     const order = activeRegionOrder();
     const query = (state.checklistSearch || "").trim().toLowerCase();
 
     if (els.checklistTitle) {
-      els.checklistTitle.textContent = isWorld ? "按大洲快速点亮国家 / 地区" : "按大区快速点亮省份";
+      els.checklistTitle.textContent = isWorld
+        ? "按大洲快速点亮国家 / 地区"
+        : isCities
+          ? "按省份快速点亮地级市"
+          : "按大区快速点亮省份";
     }
     if (els.checklistSubtitle) {
       els.checklistSubtitle.textContent = isWorld
         ? "像新加坡、马尔代夫、瑞士这些地图上较小的国家，在清单里搜索点一下更快。单击循环切换：未去过 → 已去过 → 路过。"
-        : "像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。";
+        : isCities
+          ? "共 370 个市级行政单元（含直辖市与港澳台）。输入城市名或省份名可快速筛选，单击循环切换：未去过 → 已去过 → 路过。"
+          : "像香港、澳门、北京、上海、天津这些地图上较小的区域，在清单里点一下更快。单击循环切换：未去过 → 已去过 → 路过。";
     }
 
     els.regionGroups.innerHTML = "";
@@ -814,10 +893,11 @@
   function renderBackup() {
     els.jsonPreview.textContent = JSON.stringify(
       {
-        version: 2,
+        version: 3,
         mode: state.user ? "cloud" : "local",
         exportedAt: new Date().toISOString(),
         records: state.records,
+        cityRecords: state.cityRecords,
         worldRecords: state.worldRecords,
       },
       null,
@@ -912,6 +992,7 @@
     // Instant load from local per-uid cache first
     const cached = readLocalPayload(storageKey());
     state.records = cached ? cached.records : {};
+    state.cityRecords = cached ? cached.cityRecords || {} : {};
     state.worldRecords = cached ? cached.worldRecords || {} : {};
     await enterAppView();
 
@@ -921,8 +1002,9 @@
       const remote = await window.FootprintCloud.loadUserRecords(user.uid);
       if (remote && remote.exists) {
         state.records = remote.records || {};
+        state.cityRecords = remote.cityRecords || {};
         state.worldRecords = remote.worldRecords || {};
-        writeLocalPayload(storageKey(), state.records, state.worldRecords, false);
+        writeLocalPayload(storageKey(), state.records, state.worldRecords, state.cityRecords, false);
         els.syncStatusText.textContent = "已同步至云端（仅你可见）";
         els.statSaveHint.textContent = "已同步云端";
       } else {
@@ -1110,6 +1192,7 @@
     // Sample banner
     els.clearSampleBtn.addEventListener("click", () => {
       state.records = {};
+      state.cityRecords = {};
       state.worldRecords = {};
       state.isSample = false;
       persistRecords("已清空，开始记录吧");
@@ -1143,6 +1226,9 @@
           const incoming = parsed.records || parsed;
           if (!incoming || typeof incoming !== "object") throw new Error("Invalid format");
           state.records = incoming;
+          if (parsed.cityRecords && typeof parsed.cityRecords === "object") {
+            state.cityRecords = parsed.cityRecords;
+          }
           if (parsed.worldRecords && typeof parsed.worldRecords === "object") {
             state.worldRecords = parsed.worldRecords;
           }
@@ -1169,17 +1255,19 @@
 
     els.loadDemoBtn.addEventListener("click", () => {
       state.records = structuredClone(SAMPLE_DATA);
+      state.cityRecords = structuredClone(SAMPLE_CITY_DATA);
       state.worldRecords = structuredClone(SAMPLE_WORLD_DATA);
       state.isSample = !state.user;
       localStorage.removeItem(SAMPLE_FLAG_KEY);
       persistRecords("已载入示例足迹");
       renderAll();
-      showToast("已载入中国与世界示例足迹");
+      showToast("已载入省 / 市 / 世界示例足迹");
     });
 
     els.clearAllBtn.addEventListener("click", () => {
-      if (!confirm("确定清空全部中国与世界足迹记录吗？建议先导出 JSON 备份。")) return;
+      if (!confirm("确定清空全部省 / 市 / 世界足迹记录吗？建议先导出 JSON 备份。")) return;
       state.records = {};
+      state.cityRecords = {};
       state.worldRecords = {};
       state.isSample = false;
       persistRecords("已清空全部记录");
