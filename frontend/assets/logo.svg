@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="足迹 · 中国与世界 Logo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E47A51" />
+      <stop offset="100%" stop-color="#C6562E" />
+    </linearGradient>
+  </defs>
+  <!-- Warm terracotta rounded square badge -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" />
+  <!-- Subtle globe latitude/longitude arc -->
+  <circle cx="32" cy="32" r="19" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" />
+  <path d="M14.5 34 C23 28, 41 28, 49.5 34" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round" />
+  <!-- Minimalist dashed travel trail -->
+  <path d="M18 45 C22 41, 26 42, 29 38" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1.5 4.2" />
+  <!-- Crisp destination pin -->
+  <path d="M35 16 C28.9 16 24 20.8 24 26.8 C24 34.8 35 45.5 35 45.5 C35 45.5 46 34.8 46 26.8 C46 20.8 41.1 16 35 16 Z" fill="#FFFFFF" />
+  <!-- Inner sage-teal compass dot -->
+  <circle cx="35" cy="26.5" r="4.6" fill="#2F7E79" />
+  <!-- Small starting footprint dot -->
+  <circle cx="18" cy="45" r="2.6" fill="#FBEBE4" />
+</svg>
