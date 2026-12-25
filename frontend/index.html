@@ -6,7 +6,7 @@
   <title>足迹 · 中国与世界 — 个人旅行足迹地图</title>
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <link rel="apple-touch-icon" href="./assets/logo.svg" />
-  <link rel="stylesheet" href="./styles.css?v=20261223b" />
+  <link rel="stylesheet" href="./styles.css?v=20261225a" />
 </head>
 <body>
   <!-- ==================== Unauthenticated Landing View ==================== -->
@@ -210,6 +210,10 @@
 
             <div class="map-stage">
               <div id="chinaMap" class="china-map" role="img" aria-label="中国 34 省旅行足迹交互地图"></div>
+              <div class="map-zoom-controls" role="group" aria-label="地图缩放控制">
+                <button id="zoomInBtn" class="zoom-btn" type="button" title="放大" aria-label="放大地图">+</button>
+                <button id="zoomOutBtn" class="zoom-btn" type="button" title="缩小" aria-label="缩小地图">−</button>
+              </div>
             </div>
 
             <div class="map-footer">
@@ -422,11 +426,11 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="./assets/echarts.min.js"></script>
-  <script src="./china-cities-meta.js?v=20261223c"></script>
-  <script src="./world-countries.js?v=20261223c"></script>
-  <script src="./firebase-config.js?v=20261223c"></script>
-  <script type="module" src="./firebase-sync.js?v=20261223c"></script>
-  <script src="./ai-assistant.js?v=20261223c"></script>
-  <script src="./app.js?v=20261223c"></script>
+  <script src="./china-cities-meta.js?v=20261225a"></script>
+  <script src="./world-countries.js?v=20261225a"></script>
+  <script src="./firebase-config.js?v=20261225a"></script>
+  <script type="module" src="./firebase-sync.js?v=20261225a"></script>
+  <script src="./ai-assistant.js?v=20261225a"></script>
+  <script src="./app.js?v=20261225a"></script>
 </body>
 </html>

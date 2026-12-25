@@ -1526,3 +1526,48 @@ textarea {
   display: block;
   box-shadow: 0 4px 12px rgba(217, 107, 67, 0.24);
 }
+
+/* ==================== Map Zoom Controls ==================== */
+.map-zoom-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.zoom-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.zoom-btn:first-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.zoom-btn:hover {
+  background: var(--surface-soft);
+  color: var(--terracotta-dark);
+}
+
+.zoom-btn:active {
+  background: var(--terracotta-soft);
+}

@@ -185,6 +185,8 @@
     filterCountTransit: document.getElementById("filterCountTransit"),
     filterCountUnvisited: document.getElementById("filterCountUnvisited"),
     resetZoomBtn: document.getElementById("resetZoomBtn"),
+    zoomInBtn: document.getElementById("zoomInBtn"),
+    zoomOutBtn: document.getElementById("zoomOutBtn"),
     chinaMap: document.getElementById("chinaMap"),
     mapTip: document.getElementById("mapTip"),
     detailRegion: document.getElementById("detailRegion"),
@@ -1153,6 +1155,24 @@
       const vp = mapViewportForScope(state.scope);
       mainChart.setOption({ series: [{ zoom: vp.zoom, center: vp.center }] });
     });
+
+    // Zoom in / out buttons
+    const adjustZoom = (factor) => {
+      if (!mainChart) return;
+      const opt = mainChart.getOption();
+      const series = opt && opt.series && opt.series[0];
+      const currentZoom = (series && typeof series.zoom === "number")
+        ? series.zoom
+        : mapViewportForScope(state.scope).zoom;
+      const nextZoom = Math.min(8, Math.max(0.85, Number((currentZoom * factor).toFixed(2))));
+      mainChart.setOption({ series: [{ zoom: nextZoom }] });
+    };
+    if (els.zoomInBtn) {
+      els.zoomInBtn.addEventListener("click", () => adjustZoom(1.35));
+    }
+    if (els.zoomOutBtn) {
+      els.zoomOutBtn.addEventListener("click", () => adjustZoom(1 / 1.35));
+    }
 
     // Status buttons in detail panel
     els.statusBtns.forEach((btn) => {
